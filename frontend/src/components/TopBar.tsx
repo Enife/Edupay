@@ -29,7 +29,7 @@ export function TopBar(props: TopBarProps) {
       <header className="w-full bg-light-surface border-b border-light-outline-variant">
         <div className="w-full max-w-[480px] mx-auto px-page-margin py-gutter-md flex items-center justify-between">
           <Link
-            href="/checkout"
+            href="/"
             className="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm"
           >
             <span
@@ -74,7 +74,7 @@ export function TopBar(props: TopBarProps) {
       >
         <div className="flex flex-wrap items-center gap-gutter-md">
           <Link
-            href="/checkout"
+            href="/"
             className="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm"
           >
             <span
