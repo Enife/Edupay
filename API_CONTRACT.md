@@ -1,6 +1,6 @@
 # EduPay MVP — Day-1 API Contract (Frontend <-> Backend)
 
-Base URL: `NEXT_PUBLIC_API_URL` (e.g., `http://localhost:4000`)
+Base URL: `NEXT_PUBLIC_API_URL` (set this to your deployed backend URL in Render).
 
 All monetary amounts are integers in **Kobo** (`100 kobo = ₦1`).
 All timestamps are ISO-8601 strings.

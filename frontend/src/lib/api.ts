@@ -16,7 +16,14 @@ import type {
 } from "@/types/edupay";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false" || !API_BASE_URL;
+const USE_MOCK =
+  process.env.NEXT_PUBLIC_USE_MOCK === "true" ||
+  (process.env.NODE_ENV !== "production" &&
+    process.env.NEXT_PUBLIC_USE_MOCK !== "false");
+
+if (process.env.NODE_ENV === "production" && !API_BASE_URL) {
+  throw new Error("NEXT_PUBLIC_API_URL must be set to the deployed backend URL.");
+}
 
 const TOKEN_KEY = "edupay_auth_token";
 const USER_KEY = "edupay_auth_user";

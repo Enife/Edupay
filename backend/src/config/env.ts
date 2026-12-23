@@ -1,5 +1,5 @@
 function requiredEnv(name: string, fallback?: string): string {
-  const value = process.env[name]?.trim() ?? fallback;
+  const value = process.env[name]?.trim() || fallback;
   if (value === undefined || value === "") {
     throw new Error(`Missing required environment variable: ${name}`);
   }
@@ -18,14 +18,17 @@ function parseIntEnv(name: string, fallback: number): number {
 
 const nodeEnv = process.env.NODE_ENV?.trim() || "development";
 const isProduction = nodeEnv === "production";
+const frontendUrl = requiredEnv(
+  "FRONTEND_URL",
+  isProduction ? undefined : "http://localhost:3000"
+).replace(/\/$/, "");
 
 export const env = {
   nodeEnv,
   isProduction,
   port: parseIntEnv("PORT", 4000),
-  frontendUrl: (process.env.FRONTEND_URL?.trim() || "http://localhost:3000").replace(/\/$/, ""),
-  backendUrl: (process.env.BACKEND_URL?.trim() || "http://localhost:4000").replace(/\/$/, ""),
-  corsOrigins: (process.env.CORS_ORIGINS?.trim() || "http://localhost:3000")
+  frontendUrl,
+  corsOrigins: (process.env.CORS_ORIGINS?.trim() || frontendUrl)
     .split(",")
     .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean),

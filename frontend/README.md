@@ -14,7 +14,19 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open the development URL printed by Next.js in your browser.
+
+## Render environment variables
+
+Configure these values in the Render dashboard before building the frontend:
+
+- `NEXT_PUBLIC_API_URL`: the public URL of the deployed backend service.
+- `NEXT_PUBLIC_USE_MOCK`: set to `false` to use the backend instead of mock data.
+
+For the backend service, set `NODE_ENV=production`, `FRONTEND_URL` to the
+deployed frontend URL, `DATABASE_URL` to the Render PostgreSQL connection
+string, and `JWT_SECRET` to a strong random value. `CORS_ORIGINS` is optional;
+when omitted, the backend allows the origin configured by `FRONTEND_URL`.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

@@ -8,7 +8,7 @@ import { closePool } from "./db/pool";
 const app = createApp();
 
 const server = app.listen(env.port, () => {
-  console.log(`[server] EduPay backend listening on http://localhost:${env.port}`);
+  console.log(`[server] EduPay backend listening on port ${env.port}`);
   console.log(`[server] Environment: ${env.nodeEnv}`);
   console.log(
     `[server] Gateway: Bachs Connect & Split Pay (${
