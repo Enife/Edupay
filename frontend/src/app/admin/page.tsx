@@ -14,6 +14,9 @@ import type { Association, AssociationType } from "@/types/edupay";
 export default function SuperAdminDashboardPage() {
   const [associations, setAssociations] =
     useState<Association[]>(MOCK_ASSOCIATIONS);
+  const [selectedAssociationId, setSelectedAssociationId] = useState<
+    string | null
+  >(null);
   const [totalSuccessful, setTotalSuccessful] = useState(318);
   const [platformRevenueKobo, setPlatformRevenueKobo] = useState(6360000);
   const [cumulativeVolumeKobo, setCumulativeVolumeKobo] = useState(159000000);
@@ -50,6 +53,8 @@ export default function SuperAdminDashboardPage() {
   }, []);
 
   const activeCount = associations.filter((a) => a.isActive).length;
+  const selectedAssociation =
+    associations.find((a) => a.id === selectedAssociationId) ?? null;
   const volumePercent = Math.min(
     100,
     Math.round((cumulativeVolumeKobo / Math.max(1, starterLimitKobo)) * 100)
@@ -479,6 +484,12 @@ export default function SuperAdminDashboardPage() {
                     >
                       Status
                     </th>
+                    <th
+                      scope="col"
+                      className="px-gutter-md py-gutter-md font-label text-label-sm text-light-on-surface-variant whitespace-nowrap text-right"
+                    >
+                      Profile
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-light-outline-variant">
@@ -488,7 +499,13 @@ export default function SuperAdminDashboardPage() {
                       className="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change"
                     >
                       <td className="px-gutter-md py-gutter-md font-label text-label-md text-light-on-surface">
-                        {assoc.name}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAssociationId(assoc.id)}
+                          className="text-left hover:text-light-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm"
+                        >
+                          {assoc.name}
+                        </button>
                       </td>
                       <td className="px-gutter-md py-gutter-md whitespace-nowrap">
                         <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface-variant font-mono text-label-sm">
@@ -526,6 +543,15 @@ export default function SuperAdminDashboardPage() {
                           <span>{assoc.isActive ? "Active" : "Inactive"}</span>
                         </button>
                       </td>
+                      <td className="px-gutter-md py-gutter-md whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAssociationId(assoc.id)}
+                          className="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm"
+                        >
+                          <span>View</span>
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -534,6 +560,159 @@ export default function SuperAdminDashboardPage() {
           </section>
         </div>
       </main>
+
+      {/* Association Profile Modal */}
+      {selectedAssociation && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-navy/50 flex items-center justify-center p-page-margin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="assoc-profile-title"
+          onClick={() => setSelectedAssociationId(null)}
+        >
+          <article
+            className="w-full max-w-[520px] bg-light-surface rounded-lg border border-light-outline-variant shadow-lg overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="px-gutter-xl py-gutter-lg border-b border-light-outline-variant flex items-start justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <div className="flex items-center gap-gutter-sm">
+                  <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface-variant font-mono text-label-sm">
+                    {selectedAssociation.type}
+                  </span>
+                  <span className="font-label text-label-sm text-light-on-surface-variant tabular-nums">
+                    {selectedAssociation.academicSession} Session
+                  </span>
+                </div>
+                <h2
+                  id="assoc-profile-title"
+                  className="font-headline text-headline-md text-light-on-surface"
+                >
+                  {selectedAssociation.name}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedAssociationId(null)}
+                aria-label="Close association profile"
+                className="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+              >
+                <span className="material-symbols-outlined text-title-md">
+                  close
+                </span>
+              </button>
+            </header>
+
+            <div className="p-gutter-xl flex flex-col gap-gutter-lg">
+              {/* Active / Non-Active Toggle Card */}
+              <div className="rounded-md bg-light-surface-container border border-light-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md">
+                <div className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-light-on-surface">
+                    Association Status
+                  </span>
+                  <span className="font-body text-body-sm text-light-on-surface-variant">
+                    {selectedAssociation.isActive
+                      ? "Active — visible on Student Checkout"
+                      : "Inactive — hidden from Student Checkout"}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={selectedAssociation.isActive}
+                  onClick={() => void handleToggleStatus(selectedAssociation)}
+                  className={
+                    selectedAssociation.isActive
+                      ? "inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-sm shadow-sm transition-colors duration-state-change ease-state-change"
+                      : "inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface border border-light-outline text-light-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change"
+                  }
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      selectedAssociation.isActive
+                        ? "bg-light-primary-container"
+                        : "bg-light-outline"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {selectedAssociation.isActive ? "Active" : "Inactive"}
+                  </span>
+                </button>
+              </div>
+
+              {/* Settlement & Fee Profile */}
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Settlement Bank
+                  </dt>
+                  <dd className="font-label text-label-md text-light-on-surface">
+                    {selectedAssociation.bankName ?? "Bank"}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Account Number (NUBAN)
+                  </dt>
+                  <dd className="font-mono text-mono-md text-light-on-surface tabular-nums">
+                    {selectedAssociation.accountNumber ?? "—"}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Verified Account Name
+                  </dt>
+                  <dd className="font-label text-label-md text-light-on-surface">
+                    {selectedAssociation.accountName ?? "Verified Account"}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Subaccount Code
+                  </dt>
+                  <dd className="font-mono text-mono-md text-light-on-surface">
+                    {selectedAssociation.subaccountCode ?? "—"}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Base Dues
+                  </dt>
+                  <dd className="font-headline text-title-md text-light-on-surface tabular-nums">
+                    {formatNairaFromKobo(selectedAssociation.duesAmountKobo)}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Platform Service Fee
+                  </dt>
+                  <dd className="font-headline text-title-md text-light-primary tabular-nums">
+                    {formatNairaFromKobo(selectedAssociation.platformFeeKobo)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <footer className="px-gutter-xl py-gutter-md bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedAssociationId(null)}
+                className="px-gutter-lg py-gutter-sm rounded-md bg-light-surface border border-light-outline-variant font-label text-label-md text-light-on-surface hover:bg-light-surface-container"
+              >
+                Close
+              </button>
+            </footer>
+          </article>
+        </div>
+      )}
     </div>
   );
 }
