@@ -7,9 +7,11 @@ import type {
   CheckoutInitializeRequest,
   CheckoutInitializeResponse,
   CreateAssociationRequest,
+  ExecutiveDuesResponse,
   ExecutiveTransactionsResponse,
   LoginResponse,
   TransactionRecord,
+  UpdateExecutiveDuesRequest,
   VerifyResponse,
 } from "@/types/edupay";
 
@@ -95,7 +97,9 @@ export async function initializeCheckout(
   if (USE_MOCK) {
     const assoc =
       mockAssociations.find((a) => a.id === payload.associationId) ?? mockAssociations[0];
-    const breakdown = calculateFeeBreakdown(assoc.duesAmountKobo, assoc.platformFeeKobo);
+    const levelEntry = assoc.levelDues?.find((d) => d.level === payload.studentLevel);
+    const duesAmountKobo = levelEntry?.duesAmountKobo ?? assoc.duesAmountKobo;
+    const breakdown = calculateFeeBreakdown(duesAmountKobo, assoc.platformFeeKobo);
     const suffix = Math.random().toString(16).slice(2, 10).toUpperCase();
     const reference = `EDP-2026-${suffix}`;
 
@@ -247,16 +251,83 @@ export async function fetchExecutiveTransactions(params?: {
   );
 }
 
-export function exportExecutiveCsv(
+export async function fetchExecutiveDues(
+  associationId?: string
+): Promise<ExecutiveDuesResponse> {
+  if (USE_MOCK) {
+    const assoc =
+      mockAssociations.find((a) => a.id === associationId) ?? mockAssociations[0];
+    return {
+      associationId: assoc.id,
+      associationName: assoc.name,
+      platformFeeKobo: assoc.platformFeeKobo,
+      academicSession: assoc.academicSession,
+      levelDues: assoc.levelDues ?? [
+        { level: "100L", duesAmountKobo: assoc.duesAmountKobo },
+      ],
+    };
+  }
+
+  const qs = new URLSearchParams();
+  if (associationId) qs.set("associationId", associationId);
+  const query = qs.toString();
+  return apiFetch<ExecutiveDuesResponse>(
+    `/api/executive/dues${query ? `?${query}` : ""}`
+  );
+}
+
+export async function updateExecutiveDues(
+  payload: UpdateExecutiveDuesRequest
+): Promise<ExecutiveDuesResponse> {
+  if (USE_MOCK) {
+    const target =
+      mockAssociations.find((a) => a.id === payload.associationId) ?? mockAssociations[0];
+    const sorted = [...payload.levelDues].sort((a, b) => a.level.localeCompare(b.level));
+    mockAssociations = mockAssociations.map((a) =>
+      a.id === target.id
+        ? { ...a, levelDues: sorted, duesAmountKobo: sorted[0].duesAmountKobo }
+        : a
+    );
+    return {
+      associationId: target.id,
+      associationName: target.name,
+      platformFeeKobo: target.platformFeeKobo,
+      academicSession: target.academicSession,
+      levelDues: sorted,
+    };
+  }
+
+  return apiFetch<ExecutiveDuesResponse>("/api/executive/dues", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function exportExecutiveCsv(
   transactions: TransactionRecord[],
   params?: { level?: string; session?: string; search?: string }
-): void {
+): Promise<void> {
   if (!USE_MOCK && typeof window !== "undefined") {
     const qs = new URLSearchParams();
     if (params?.level && params.level !== "all") qs.set("level", params.level);
     if (params?.session) qs.set("session", params.session);
     if (params?.search) qs.set("search", params.search);
-    window.open(`${API_BASE_URL}/api/executive/export?${qs.toString()}`, "_blank");
+    const token = getStoredToken();
+    const res = await fetch(`${API_BASE_URL}/api/executive/export?${qs.toString()}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) {
+      throw new Error(`CSV export failed (${res.status})`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `edupay-clearance-${params?.session?.replace("/", "-") ?? "export"}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     return;
   }
 
@@ -321,6 +392,12 @@ export async function createAssociation(
   payload: CreateAssociationRequest
 ): Promise<Association> {
   if (USE_MOCK) {
+    const levelDues = payload.levelDues ?? [
+      { level: "100L", duesAmountKobo: payload.duesAmountKobo },
+      { level: "200L", duesAmountKobo: payload.duesAmountKobo },
+      { level: "300L", duesAmountKobo: payload.duesAmountKobo },
+      { level: "400L", duesAmountKobo: payload.duesAmountKobo },
+    ];
     const newAssoc: Association = {
       id: `assoc-${Date.now()}`,
       name: payload.name.trim(),
@@ -330,9 +407,10 @@ export async function createAssociation(
       accountNumber: payload.accountNumber,
       accountName: `${payload.name.split("—")[0].trim().toUpperCase()} ACCOUNT`,
       subaccountCode: `ACCT_${Math.random().toString(36).slice(2, 12)}`,
-      duesAmountKobo: payload.duesAmountKobo,
+      duesAmountKobo: levelDues[0].duesAmountKobo,
       platformFeeKobo: payload.platformFeeKobo,
       academicSession: payload.academicSession,
+      levelDues,
       isActive: true,
     };
     mockAssociations = [newAssoc, ...mockAssociations];

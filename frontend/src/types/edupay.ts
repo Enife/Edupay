@@ -6,6 +6,11 @@ export type TransactionStatus = "PENDING" | "SUCCESS" | "FAILED";
 
 export type UserRole = "SUPER_ADMIN" | "EXECUTIVE";
 
+export interface LevelDue {
+  level: StudentLevel;
+  duesAmountKobo: number;
+}
+
 export interface Association {
   id: string;
   name: string;
@@ -14,11 +19,25 @@ export interface Association {
   platformFeeKobo: number;
   academicSession: string;
   isActive: boolean;
+  levelDues?: LevelDue[];
   bankCode?: string;
   bankName?: string;
   accountNumber?: string;
   accountName?: string;
   subaccountCode?: string;
+}
+
+export interface ExecutiveDuesResponse {
+  associationId: string;
+  associationName: string;
+  platformFeeKobo: number;
+  academicSession: string;
+  levelDues: LevelDue[];
+}
+
+export interface UpdateExecutiveDuesRequest {
+  associationId?: string;
+  levelDues: LevelDue[];
 }
 
 export interface FeeBreakdown {
@@ -111,4 +130,5 @@ export interface CreateAssociationRequest {
   duesAmountKobo: number;
   platformFeeKobo: number;
   academicSession: string;
+  levelDues?: LevelDue[];
 }

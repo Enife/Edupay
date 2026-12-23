@@ -17,6 +17,7 @@ import {
 import type { Association, StudentLevel } from "@/types/edupay";
 
 const LEVELS: StudentLevel[] = ["100L", "200L", "300L", "400L", "500L"];
+void LEVELS;
 
 export default function StudentCheckoutPage() {
   const router = useRouter();
@@ -55,13 +56,23 @@ export default function StudentCheckoutPage() {
     [associations, selectedId]
   );
 
+  const availableLevelDues = useMemo(() => {
+    if (selectedAssociation.levelDues && selectedAssociation.levelDues.length > 0) {
+      return selectedAssociation.levelDues;
+    }
+    return [{ level: "100L" as StudentLevel, duesAmountKobo: selectedAssociation.duesAmountKobo }];
+  }, [selectedAssociation]);
+
+  const activeLevelDue =
+    availableLevelDues.find((d) => d.level === level) ?? availableLevelDues[0];
+
   const breakdown = useMemo(
     () =>
       calculateFeeBreakdown(
-        selectedAssociation.duesAmountKobo,
+        activeLevelDue.duesAmountKobo,
         selectedAssociation.platformFeeKobo
       ),
-    [selectedAssociation]
+    [activeLevelDue, selectedAssociation]
   );
 
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
@@ -107,7 +118,7 @@ export default function StudentCheckoutPage() {
         studentMatricNo: matricNo.trim(),
         studentName: fullName.trim(),
         studentEmail: email.trim(),
-        studentLevel: level,
+        studentLevel: activeLevelDue.level,
         academicSession,
       });
 
@@ -212,8 +223,7 @@ export default function StudentCheckoutPage() {
                     >
                       {associations.map((assoc) => (
                         <option key={assoc.id} value={assoc.id}>
-                          {assoc.name} (
-                          {formatWholeNairaFromKobo(assoc.duesAmountKobo)})
+                          {assoc.name}
                         </option>
                       ))}
                     </select>
@@ -261,13 +271,13 @@ export default function StudentCheckoutPage() {
                     </span>
                     <select
                       name="level"
-                      value={level}
+                      value={activeLevelDue.level}
                       onChange={(e) => setLevel(e.target.value as StudentLevel)}
                       className="w-full px-gutter-md py-gutter-md rounded border border-light-outline-variant bg-light-surface font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none transition-colors duration-state-change ease-state-change"
                     >
-                      {LEVELS.map((lv) => (
-                        <option key={lv} value={lv}>
-                          {lv}
+                      {availableLevelDues.map((entry) => (
+                        <option key={entry.level} value={entry.level}>
+                          {entry.level} — {formatWholeNairaFromKobo(entry.duesAmountKobo)}
                         </option>
                       ))}
                     </select>
@@ -471,7 +481,7 @@ export default function StudentCheckoutPage() {
                         Level
                       </dt>
                       <dd className="font-label text-label-md text-light-on-surface">
-                        {level}
+                        {activeLevelDue.level}
                       </dd>
                     </div>
                   </div>

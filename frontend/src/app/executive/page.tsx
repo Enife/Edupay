@@ -5,11 +5,15 @@ import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import {
   exportExecutiveCsv,
+  fetchExecutiveDues,
   fetchExecutiveTransactions,
+  updateExecutiveDues,
 } from "@/lib/api";
-import { formatNairaFromKobo } from "@/lib/fees";
+import { formatNairaFromKobo, formatWholeNairaFromKobo } from "@/lib/fees";
 import { MOCK_TRANSACTIONS } from "@/lib/mock-data";
-import type { TransactionRecord } from "@/types/edupay";
+import type { StudentLevel, TransactionRecord } from "@/types/edupay";
+
+const ALL_LEVELS: StudentLevel[] = ["100L", "200L", "300L", "400L", "500L"];
 
 function formatShortDate(iso: string | null): string {
   if (!iso) return "—";
@@ -33,6 +37,115 @@ export default function ExecutivePortalPage() {
   const [totalDuesCollectedKobo, setTotalDuesCollectedKobo] =
     useState(71000000);
   const [exporting, setExporting] = useState(false);
+
+  // Per-level dues schedule state (no bank/payout access)
+  const [duesAssocId, setDuesAssocId] = useState<string | undefined>(undefined);
+  const [enabledLevels, setEnabledLevels] = useState<Record<StudentLevel, boolean>>({
+    "100L": true,
+    "200L": true,
+    "300L": true,
+    "400L": true,
+    "500L": false,
+  });
+  const [levelAmountsNaira, setLevelAmountsNaira] = useState<Record<StudentLevel, string>>({
+    "100L": "3500",
+    "200L": "3000",
+    "300L": "2500",
+    "400L": "2000",
+    "500L": "3000",
+  });
+  const [savingDues, setSavingDues] = useState(false);
+  const [duesMessage, setDuesMessage] = useState<string | null>(null);
+  const [duesError, setDuesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchExecutiveDues()
+      .then((res) => {
+        if (!active) return;
+        setDuesAssocId(res.associationId);
+        const nextEnabled: Record<StudentLevel, boolean> = {
+          "100L": false,
+          "200L": false,
+          "300L": false,
+          "400L": false,
+          "500L": false,
+        };
+        const nextAmounts: Record<StudentLevel, string> = {
+          "100L": "3500",
+          "200L": "3000",
+          "300L": "2500",
+          "400L": "2000",
+          "500L": "3000",
+        };
+        for (const item of res.levelDues) {
+          nextEnabled[item.level] = true;
+          nextAmounts[item.level] = String(item.duesAmountKobo / 100);
+        }
+        setEnabledLevels(nextEnabled);
+        setLevelAmountsNaira(nextAmounts);
+      })
+      .catch(() => {
+        // Keep initial defaults if not logged in
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function applyLevelPreset(maxLevel: "400L" | "500L") {
+    setEnabledLevels({
+      "100L": true,
+      "200L": true,
+      "300L": true,
+      "400L": true,
+      "500L": maxLevel === "500L",
+    });
+    setDuesMessage(null);
+    setDuesError(null);
+  }
+
+  async function handleSaveLevelDues(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setDuesError(null);
+    setDuesMessage(null);
+
+    const activeLevels = ALL_LEVELS.filter((lv) => enabledLevels[lv]);
+    if (activeLevels.length === 0) {
+      setDuesError("Select at least one level for your department.");
+      return;
+    }
+
+    const levelDues = [];
+    for (const lv of activeLevels) {
+      const naira = Number(levelAmountsNaira[lv]);
+      if (!Number.isFinite(naira) || naira <= 0) {
+        setDuesError(`Enter a valid positive dues amount for ${lv}.`);
+        return;
+      }
+      levelDues.push({
+        level: lv,
+        duesAmountKobo: Math.round(naira * 100),
+      });
+    }
+
+    setSavingDues(true);
+    try {
+      await updateExecutiveDues({
+        associationId: duesAssocId,
+        levelDues,
+      });
+      setDuesMessage(
+        `Saved dues for ${activeLevels.length} level${activeLevels.length === 1 ? "" : "s"} (${activeLevels[0]}–${activeLevels[activeLevels.length - 1]}).`
+      );
+    } catch (err) {
+      setDuesError(
+        err instanceof Error ? err.message : "Failed to save level dues."
+      );
+    } finally {
+      setSavingDues(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -59,10 +172,15 @@ export default function ExecutivePortalPage() {
     };
   }, [level, session, search]);
 
-  function handleExportCsv() {
+  async function handleExportCsv() {
     setExporting(true);
-    exportExecutiveCsv(transactions, { level, session, search });
-    setTimeout(() => setExporting(false), 1000);
+    try {
+      await exportExecutiveCsv(transactions, { level, session, search });
+    } catch (err) {
+      setDuesError(err instanceof Error ? err.message : "Failed to export CSV.");
+    } finally {
+      setTimeout(() => setExporting(false), 600);
+    }
   }
 
   return (
@@ -144,6 +262,136 @@ export default function ExecutivePortalPage() {
               {session}
             </p>
           </article>
+        </section>
+
+        <section
+          aria-labelledby="level-dues-heading"
+          className="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg"
+        >
+          <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+            <div className="flex flex-col gap-gutter-xs">
+              <h2
+                id="level-dues-heading"
+                className="font-headline text-headline-md text-light-on-surface"
+              >
+                Dues Schedule by Level
+              </h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                Choose the levels in your department and set the dues amount each level pays. Students only see the levels enabled here.
+              </p>
+            </div>
+            <div className="flex items-center gap-gutter-xs shrink-0">
+              <button
+                type="button"
+                onClick={() => applyLevelPreset("400L")}
+                className="px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container font-label text-label-sm text-light-on-surface hover:border-light-primary hover:text-light-primary transition-colors"
+              >
+                100L–400L
+              </button>
+              <button
+                type="button"
+                onClick={() => applyLevelPreset("500L")}
+                className="px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container font-label text-label-sm text-light-on-surface hover:border-light-primary hover:text-light-primary transition-colors"
+              >
+                100L–500L
+              </button>
+            </div>
+          </header>
+
+          <form onSubmit={handleSaveLevelDues} className="flex flex-col gap-gutter-md">
+            {duesError && (
+              <div
+                role="alert"
+                className="rounded-md bg-light-error-container text-light-on-error-container px-gutter-md py-gutter-sm font-body text-body-sm"
+              >
+                {duesError}
+              </div>
+            )}
+            {duesMessage && (
+              <div
+                role="status"
+                className="rounded-md bg-emerald-tint text-on-emerald-tint border border-light-primary-container px-gutter-md py-gutter-sm font-label text-label-sm"
+              >
+                {duesMessage}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-gutter-md">
+              {ALL_LEVELS.map((lv) => {
+                const isChecked = enabledLevels[lv];
+                const amountKobo = Math.round(Number(levelAmountsNaira[lv] || 0) * 100);
+                return (
+                  <div
+                    key={lv}
+                    className={`rounded-md border p-gutter-md flex flex-col gap-gutter-sm transition-colors ${
+                      isChecked
+                        ? "border-light-primary bg-light-surface"
+                        : "border-light-outline-variant bg-light-surface-container-low opacity-65"
+                    }`}
+                  >
+                    <label className="inline-flex items-center justify-between gap-gutter-xs cursor-pointer">
+                      <span className="font-mono text-mono-md text-light-on-surface">
+                        {lv}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          setEnabledLevels((prev) => ({
+                            ...prev,
+                            [lv]: e.target.checked,
+                          }));
+                          setDuesMessage(null);
+                        }}
+                        className="w-4 h-4 accent-light-primary"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-gutter-xs">
+                      <span className="font-label text-label-sm text-light-on-surface-variant">
+                        Amount (₦)
+                      </span>
+                      <input
+                        type="number"
+                        min={100}
+                        step={50}
+                        disabled={!isChecked}
+                        value={levelAmountsNaira[lv]}
+                        onChange={(e) => {
+                          setLevelAmountsNaira((prev) => ({
+                            ...prev,
+                            [lv]: e.target.value,
+                          }));
+                          setDuesMessage(null);
+                        }}
+                        className="w-full px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface font-body text-body-sm text-light-on-surface tabular-nums disabled:bg-light-surface-container focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+                      />
+                    </label>
+                    {isChecked && amountKobo > 0 && (
+                      <span className="font-label text-label-sm text-light-primary tabular-nums">
+                        {formatWholeNairaFromKobo(amountKobo)}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm pt-gutter-xs">
+              <span className="font-body text-body-sm text-light-on-surface-variant">
+                Note: Bank payout details remain locked and managed by Super Admin.
+              </span>
+              <button
+                type="submit"
+                disabled={savingDues}
+                className="shrink-0 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-emerald-hover active:scale-[0.99] disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors shadow-sm"
+              >
+                <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
+                  save
+                </span>
+                <span>{savingDues ? "Saving…" : "Save Level Dues"}</span>
+              </button>
+            </div>
+          </form>
         </section>
 
         <section

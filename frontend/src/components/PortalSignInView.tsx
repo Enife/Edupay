@@ -48,7 +48,7 @@ export function PortalSignInView() {
     <div className="min-h-screen flex flex-col justify-center px-page-margin py-gutter-xl">
       <main className="w-full max-w-[420px] mx-auto flex flex-col items-center gap-gutter-xl">
         <Link
-          href="/"
+          href="/checkout"
           className="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm"
         >
           <span
