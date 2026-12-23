@@ -136,7 +136,8 @@ Streams `application/pdf` with `Content-Disposition: attachment; filename="EduPa
   "summary": {
     "totalPaidCount": 142,
     "totalDuesCollectedKobo": 71000000,
-    "associationName": "National Association of Computer Science Students (NACOSS)"
+    "associationName": "National Association of Computer Science Students (NACOSS)",
+    "currentSession": "2026/2027"
   },
   "transactions": [
     {
@@ -212,3 +213,16 @@ Returns `text/csv` attachment for Excel-compatible clearance list download.
 
 **Response `201 Created`**
 Returns the newly created association object (including verified `accountName` and `subaccountCode`).
+
+### `PATCH /api/admin/associations/:id`
+Toggles an association's active/inactive status on Student Checkout.
+
+**Request**
+```json
+{
+  "isActive": false
+}
+```
+
+**Response `200 OK`**
+Returns the updated association object.
