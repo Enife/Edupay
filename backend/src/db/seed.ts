@@ -16,7 +16,7 @@ const SEED_ASSOCIATIONS = [
     bankName: "Zenith Bank",
     accountNumber: "1018472930",
     accountName: "NACOSS UNILAG CHAPTER",
-    bachsAccountId: "acct_nacoss_9f2k81m4p0",
+    bachsAccountId: "acct_ELIlSC3rzNfkfbA4",
     levelDues: [
       { level: "100L", duesAmountKobo: 350000 },
       { level: "200L", duesAmountKobo: 300000 },
@@ -36,7 +36,7 @@ const SEED_ASSOCIATIONS = [
     bankName: "Access Bank",
     accountNumber: "0049281754",
     accountName: "NUESA FACULTY DUES",
-    bachsAccountId: "acct_nuesa_3d8x19q7w2",
+    bachsAccountId: "acct_WHZplYBkveQhoue6",
     levelDues: [
       { level: "100L", duesAmountKobo: 500000 },
       { level: "200L", duesAmountKobo: 450000 },
@@ -57,7 +57,7 @@ const SEED_ASSOCIATIONS = [
     bankName: "GTBank",
     accountNumber: "0238194651",
     accountName: "LAWSA OFFICIAL ACCOUNT",
-    bachsAccountId: "acct_lawsa_7m4p02z8n5",
+    bachsAccountId: "acct_BUvxL8MacSV9HPy3",
     levelDues: [
       { level: "100L", duesAmountKobo: 800000 },
       { level: "200L", duesAmountKobo: 750000 },
@@ -78,7 +78,7 @@ const SEED_ASSOCIATIONS = [
     bankName: "First Bank",
     accountNumber: "2039481726",
     accountName: "STUDENTS UNION GOVERNMENT",
-    bachsAccountId: "acct_sug_1v6r53k9c8",
+    bachsAccountId: "acct_wdXcVbDM9s01Ox3X",
     levelDues: [
       { level: "100L", duesAmountKobo: 250000 },
       { level: "200L", duesAmountKobo: 250000 },
