@@ -144,8 +144,45 @@
   animation: edupay-spin 0.85s linear infinite;
 }
 
+@keyframes edupay-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.edupay-fade-up {
+  opacity: 0;
+  animation: edupay-fade-up 480ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.edupay-delay-1 {
+  animation-delay: 80ms;
+}
+
+.edupay-delay-2 {
+  animation-delay: 160ms;
+}
+
+.edupay-delay-3 {
+  animation-delay: 240ms;
+}
+
+.edupay-delay-4 {
+  animation-delay: 320ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .edupay-spinner {
     animation: none;
+  }
+  .edupay-fade-up {
+    opacity: 1;
+    animation: none;
+    transform: none;
   }
 }
