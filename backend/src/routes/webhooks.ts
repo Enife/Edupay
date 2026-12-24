@@ -70,7 +70,7 @@ router.post(
           ? data.id.trim()
           : "";
 
-            if (
+      if (
         eventType === "collection.succeeded" ||
         eventType === "checkout.completed" ||
         eventType === "settlement.available"
@@ -83,7 +83,7 @@ router.post(
 
         if (!tx) {
           console.warn(
-            `[webhook:bachs] collection.succeeded for unknown ref=${reference} checkoutId=${checkoutId}`
+            `[webhook:bachs] ${eventType} for unknown ref=${reference} checkoutId=${checkoutId}`
           );
           res.status(200).json({ received: true, ignored: true, reason: "Transaction not found" });
           return;
@@ -95,7 +95,7 @@ router.post(
           return;
         }
 
-        // Verify exact currency (NGN) and exact amount in integer Kobo
+        // Verify exact currency (NGN)
         const currency = typeof data.currency === "string" ? data.currency.toUpperCase() : "";
         if (currency !== "NGN") {
           console.error(
@@ -105,16 +105,19 @@ router.post(
           return;
         }
 
-        const paidAmountKobo = decimalStringToKobo(data.amount);
-        const expectedAmountKobo = BigInt(tx.totalPaidKobo);
-        if (paidAmountKobo === null || paidAmountKobo !== expectedAmountKobo) {
-          console.error(
-            `[webhook:bachs] Amount mismatch for ${tx.reference}: expected ${expectedAmountKobo} kobo, got ${paidAmountKobo}`
-          );
-          res.status(400).json({
-            error: "Payment amount mismatch",
-          });
-          return;
+        // Verify exact amount in integer Kobo (skip for partial split settlement.available events)
+        if (eventType !== "settlement.available") {
+          const paidAmountKobo = decimalStringToKobo(data.amount);
+          const expectedAmountKobo = BigInt(tx.totalPaidKobo);
+          if (paidAmountKobo === null || paidAmountKobo !== expectedAmountKobo) {
+            console.error(
+              `[webhook:bachs] Amount mismatch for ${tx.reference}: expected ${expectedAmountKobo} kobo, got ${paidAmountKobo}`
+            );
+            res.status(400).json({
+              error: "Payment amount mismatch",
+            });
+            return;
+          }
         }
 
         // Atomic transition to SUCCESS to guard against concurrent duplicate webhooks
