@@ -25,6 +25,7 @@ export interface Association {
   accountNumber?: string;
   accountName?: string;
   subaccountCode?: string;
+  executiveEmail?: string;
 }
 
 export interface PublicAssociation {

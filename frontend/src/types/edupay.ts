@@ -25,6 +25,7 @@ export interface Association {
   accountNumber?: string;
   accountName?: string;
   subaccountCode?: string;
+  executiveEmail?: string;
 }
 
 export interface ExecutiveDuesResponse {
@@ -131,4 +132,19 @@ export interface CreateAssociationRequest {
   platformFeeKobo: number;
   academicSession: string;
   levelDues?: LevelDue[];
+  executiveName?: string;
+  executiveEmail?: string;
+  executivePassword?: string;
+}
+
+export interface UpsertExecutiveRequest {
+  name?: string;
+  email: string;
+  password: string;
+}
+
+export interface UpsertExecutiveResponse {
+  associationId: string;
+  executiveName: string;
+  executiveEmail: string;
 }

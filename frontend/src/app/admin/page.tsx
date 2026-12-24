@@ -6,6 +6,7 @@ import {
   createAssociation,
   fetchAdminOverview,
   toggleAssociationStatus,
+  upsertAssociationExecutive,
 } from "@/lib/api";
 import { formatNairaFromKobo, formatWholeNairaFromKobo } from "@/lib/fees";
 import { MOCK_ASSOCIATIONS, NIGERIAN_BANKS } from "@/lib/mock-data";
@@ -28,6 +29,9 @@ function formatDuesRange(assoc: Association): string {
 export default function SuperAdminDashboardPage() {
   const [associations, setAssociations] =
     useState<Association[]>(MOCK_ASSOCIATIONS);
+  const [selectedAssociationId, setSelectedAssociationId] = useState<
+    string | null
+  >(null);
   const [totalSuccessful, setTotalSuccessful] = useState(318);
   const [platformRevenueKobo, setPlatformRevenueKobo] = useState(6360000);
   const [cumulativeVolumeKobo, setCumulativeVolumeKobo] = useState(159000000);
@@ -42,8 +46,17 @@ export default function SuperAdminDashboardPage() {
   const [duesNaira, setDuesNaira] = useState("3500");
   const [maxLevel, setMaxLevel] = useState<"400L" | "500L">("400L");
   const [platformFeeNaira, setPlatformFeeNaira] = useState("200");
+  const [execEmail, setExecEmail] = useState("");
+  const [execPassword, setExecPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Modal executive login state
+  const [modalExecEmail, setModalExecEmail] = useState("");
+  const [modalExecPassword, setModalExecPassword] = useState("");
+  const [modalExecSaving, setModalExecSaving] = useState(false);
+  const [modalExecMessage, setModalExecMessage] = useState<string | null>(null);
+  const [modalExecError, setModalExecError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -65,6 +78,16 @@ export default function SuperAdminDashboardPage() {
   }, []);
 
   const activeCount = associations.filter((a) => a.isActive).length;
+  const selectedAssociation =
+    associations.find((a) => a.id === selectedAssociationId) ?? null;
+
+  function openAssociationProfile(assoc: Association) {
+    setSelectedAssociationId(assoc.id);
+    setModalExecEmail(assoc.executiveEmail ?? "");
+    setModalExecPassword("");
+    setModalExecMessage(null);
+    setModalExecError(null);
+  }
   const volumePercent = Math.min(
     100,
     Math.round((cumulativeVolumeKobo / Math.max(1, starterLimitKobo)) * 100)
@@ -80,6 +103,17 @@ export default function SuperAdminDashboardPage() {
     }
     if (!/^\d{10}$/.test(accountNumber.trim())) {
       setFormError("Please enter a valid 10-digit NUBAN account number.");
+      return;
+    }
+
+    if ((execEmail.trim() && !execPassword) || (!execEmail.trim() && execPassword)) {
+      setFormError(
+        "Provide both Executive Email and Password, or leave both blank."
+      );
+      return;
+    }
+    if (execPassword && execPassword.length < 6) {
+      setFormError("Executive password must be at least 6 characters.");
       return;
     }
 
@@ -105,10 +139,18 @@ export default function SuperAdminDashboardPage() {
         platformFeeKobo,
         academicSession: session,
         levelDues,
+        ...(execEmail.trim() && execPassword
+          ? {
+              executiveEmail: execEmail.trim(),
+              executivePassword: execPassword,
+            }
+          : {}),
       });
       setAssociations((prev) => [created, ...prev]);
       setName("");
       setAccountNumber("");
+      setExecEmail("");
+      setExecPassword("");
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Failed to onboard association."
@@ -436,6 +478,40 @@ export default function SuperAdminDashboardPage() {
                 </label>
               </div>
 
+              {/* Optional Executive Login Creation */}
+              <div className="pt-gutter-sm border-t border-light-outline-variant flex flex-col gap-gutter-sm">
+                <span className="font-label text-label-sm text-light-on-surface-variant">
+                  Executive Portal Login (Optional)
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <label className="flex flex-col gap-gutter-xs w-full">
+                    <span className="font-label text-label-md text-light-on-surface">
+                      Executive Email
+                    </span>
+                    <input
+                      type="email"
+                      value={execEmail}
+                      onChange={(e) => setExecEmail(e.target.value)}
+                      placeholder="president@assoc.edu.ng"
+                      className="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface font-body text-body-sm text-light-on-surface placeholder:text-slate-subtle focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none transition-colors duration-state-change ease-state-change"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-gutter-xs w-full">
+                    <span className="font-label text-label-md text-light-on-surface">
+                      Password
+                    </span>
+                    <input
+                      type="password"
+                      value={execPassword}
+                      onChange={(e) => setExecPassword(e.target.value)}
+                      placeholder="Min. 6 characters"
+                      className="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface font-body text-body-sm text-light-on-surface placeholder:text-slate-subtle focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none transition-colors duration-state-change ease-state-change"
+                    />
+                  </label>
+                </div>
+              </div>
+
               <button
                 type="submit"
                 disabled={submitting}
@@ -514,6 +590,12 @@ export default function SuperAdminDashboardPage() {
                     >
                       Status
                     </th>
+                    <th
+                      scope="col"
+                      className="px-gutter-md py-gutter-md font-label text-label-sm text-light-on-surface-variant whitespace-nowrap text-right"
+                    >
+                      Profile
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-light-outline-variant">
@@ -523,7 +605,13 @@ export default function SuperAdminDashboardPage() {
                       className="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change"
                     >
                       <td className="px-gutter-md py-gutter-md font-label text-label-md text-light-on-surface">
-                        {assoc.name}
+                        <button
+                          type="button"
+                          onClick={() => openAssociationProfile(assoc)}
+                          className="text-left hover:text-light-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm"
+                        >
+                          {assoc.name}
+                        </button>
                       </td>
                       <td className="px-gutter-md py-gutter-md whitespace-nowrap">
                         <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface-variant font-mono text-label-sm">
@@ -561,6 +649,15 @@ export default function SuperAdminDashboardPage() {
                           <span>{assoc.isActive ? "Active" : "Inactive"}</span>
                         </button>
                       </td>
+                      <td className="px-gutter-md py-gutter-md whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          onClick={() => openAssociationProfile(assoc)}
+                          className="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm"
+                        >
+                          <span>View</span>
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -569,6 +666,280 @@ export default function SuperAdminDashboardPage() {
           </section>
         </div>
       </main>
+
+      {/* Association Profile Modal */}
+      {selectedAssociation && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-navy/50 flex items-center justify-center p-page-margin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="assoc-profile-title"
+          onClick={() => setSelectedAssociationId(null)}
+        >
+          <article
+            className="w-full max-w-[540px] max-h-[90vh] overflow-y-auto bg-light-surface rounded-lg border border-light-outline-variant shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="px-gutter-xl py-gutter-lg border-b border-light-outline-variant flex items-start justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <div className="flex items-center gap-gutter-sm">
+                  <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface-variant font-mono text-label-sm">
+                    {selectedAssociation.type}
+                  </span>
+                  <span className="font-label text-label-sm text-light-on-surface-variant tabular-nums">
+                    {selectedAssociation.academicSession} Session
+                  </span>
+                </div>
+                <h2
+                  id="assoc-profile-title"
+                  className="font-headline text-headline-md text-light-on-surface"
+                >
+                  {selectedAssociation.name}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedAssociationId(null)}
+                aria-label="Close association profile"
+                className="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+              >
+                <span className="material-symbols-outlined text-title-md">
+                  close
+                </span>
+              </button>
+            </header>
+
+            <div className="p-gutter-xl flex flex-col gap-gutter-lg">
+              {/* Active / Non-Active Toggle Card */}
+              <div className="rounded-md bg-light-surface-container border border-light-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md">
+                <div className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-light-on-surface">
+                    Association Status
+                  </span>
+                  <span className="font-body text-body-sm text-light-on-surface-variant">
+                    {selectedAssociation.isActive
+                      ? "Active — visible on Student Checkout"
+                      : "Inactive — hidden from Student Checkout"}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={selectedAssociation.isActive}
+                  onClick={() => void handleToggleStatus(selectedAssociation)}
+                  className={
+                    selectedAssociation.isActive
+                      ? "inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-sm shadow-sm transition-colors duration-state-change ease-state-change"
+                      : "inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface border border-light-outline text-light-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change"
+                  }
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      selectedAssociation.isActive
+                        ? "bg-light-primary-container"
+                        : "bg-light-outline"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {selectedAssociation.isActive ? "Active" : "Inactive"}
+                  </span>
+                </button>
+              </div>
+
+              {/* Settlement & Fee Profile */}
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Settlement Bank
+                  </dt>
+                  <dd className="font-label text-label-md text-light-on-surface">
+                    {selectedAssociation.bankName ?? "Bank"}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Account Number (NUBAN)
+                  </dt>
+                  <dd className="font-mono text-mono-md text-light-on-surface tabular-nums">
+                    {selectedAssociation.accountNumber ?? "—"}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Verified Account Name
+                  </dt>
+                  <dd className="font-label text-label-md text-light-on-surface">
+                    {selectedAssociation.accountName ?? "Verified Account"}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Subaccount Code
+                  </dt>
+                  <dd className="font-mono text-mono-md text-light-on-surface">
+                    {selectedAssociation.subaccountCode ?? "—"}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Dues Schedule
+                  </dt>
+                  <dd className="font-headline text-title-md text-light-on-surface tabular-nums">
+                    {formatDuesRange(selectedAssociation)}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs p-gutter-md rounded border border-light-outline-variant">
+                  <dt className="font-label text-label-sm text-light-on-surface-variant">
+                    Platform Service Fee
+                  </dt>
+                  <dd className="font-headline text-title-md text-light-primary tabular-nums">
+                    {formatNairaFromKobo(selectedAssociation.platformFeeKobo)}
+                  </dd>
+                </div>
+              </dl>
+
+              {/* Executive Portal Login Management */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setModalExecError(null);
+                  setModalExecMessage(null);
+                  if (!modalExecEmail.trim()) {
+                    setModalExecError("Executive email is required.");
+                    return;
+                  }
+                  if (modalExecPassword.length < 6) {
+                    setModalExecError(
+                      "Password must be at least 6 characters."
+                    );
+                    return;
+                  }
+                  setModalExecSaving(true);
+                  try {
+                    const updated = await upsertAssociationExecutive(
+                      selectedAssociation.id,
+                      {
+                        email: modalExecEmail.trim(),
+                        password: modalExecPassword,
+                      }
+                    );
+                    setAssociations((prev) =>
+                      prev.map((a) =>
+                        a.id === selectedAssociation.id
+                          ? { ...a, executiveEmail: updated.executiveEmail }
+                          : a
+                      )
+                    );
+                    setModalExecPassword("");
+                    setModalExecMessage(
+                      `Login saved for ${updated.executiveEmail}`
+                    );
+                  } catch (err) {
+                    setModalExecError(
+                      err instanceof Error
+                        ? err.message
+                        : "Failed to save executive login."
+                    );
+                  } finally {
+                    setModalExecSaving(false);
+                  }
+                }}
+                className="rounded-md border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md"
+              >
+                <div className="flex flex-col gap-gutter-xs">
+                  <h3 className="font-headline text-title-md text-light-on-surface">
+                    Executive Portal Login
+                  </h3>
+                  <p className="font-body text-body-sm text-light-on-surface-variant">
+                    {selectedAssociation.executiveEmail
+                      ? `Current login: ${selectedAssociation.executiveEmail}`
+                      : "No executive login set yet for this association."}
+                  </p>
+                </div>
+
+                {modalExecError && (
+                  <div
+                    role="alert"
+                    className="rounded bg-light-error-container text-light-on-error-container px-gutter-md py-gutter-xs font-body text-body-sm"
+                  >
+                    {modalExecError}
+                  </div>
+                )}
+                {modalExecMessage && (
+                  <div
+                    role="status"
+                    className="rounded bg-emerald-tint text-on-emerald-tint border border-light-primary-container px-gutter-md py-gutter-xs font-body text-body-sm"
+                  >
+                    {modalExecMessage}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <label className="flex flex-col gap-gutter-xs w-full">
+                    <span className="font-label text-label-sm text-light-on-surface">
+                      Executive Email
+                    </span>
+                    <input
+                      type="email"
+                      required
+                      value={modalExecEmail}
+                      onChange={(e) => setModalExecEmail(e.target.value)}
+                      placeholder="president@assoc.edu.ng"
+                      className="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-gutter-xs w-full">
+                    <span className="font-label text-label-sm text-light-on-surface">
+                      New Password
+                    </span>
+                    <input
+                      type="password"
+                      required
+                      value={modalExecPassword}
+                      onChange={(e) => setModalExecPassword(e.target.value)}
+                      placeholder="Min. 6 characters"
+                      className="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+                    />
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={modalExecSaving}
+                  className="self-start inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-emerald-hover disabled:opacity-70 transition-colors duration-state-change"
+                >
+                  <span>
+                    {modalExecSaving
+                      ? "Saving…"
+                      : selectedAssociation.executiveEmail
+                      ? "Update Executive Login"
+                      : "Create Executive Login"}
+                  </span>
+                </button>
+              </form>
+            </div>
+
+            <footer className="px-gutter-xl py-gutter-md bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedAssociationId(null)}
+                className="px-gutter-lg py-gutter-sm rounded-md bg-light-surface border border-light-outline-variant font-label text-label-md text-light-on-surface hover:bg-light-surface-container"
+              >
+                Close
+              </button>
+            </footer>
+          </article>
+        </div>
+      )}
     </div>
   );
 }

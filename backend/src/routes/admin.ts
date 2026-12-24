@@ -1,3 +1,4 @@
+import bcrypt from "bcrypt";
 import crypto from "crypto";
 import { Router } from "express";
 import { z } from "zod";
@@ -55,6 +56,24 @@ const createAssociationSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{4}\/\d{4}$/, "academicSession must match YYYY/YYYY format"),
+  executiveName: z.string().trim().min(2).max(120).optional(),
+  executiveEmail: z.string().trim().email("executiveEmail must be valid").optional(),
+  executivePassword: z
+    .string()
+    .min(6, "executivePassword must be at least 6 characters")
+    .max(128)
+    .optional(),
+}).refine(
+  (data) =>
+    (!data.executiveEmail && !data.executivePassword) ||
+    (Boolean(data.executiveEmail) && Boolean(data.executivePassword)),
+  { message: "Provide both executiveEmail and executivePassword" }
+);
+
+const upsertExecutiveSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().email("Valid executive email is required"),
+  password: z.string().min(6, "Password must be at least 6 characters").max(128),
 });
 
 const updateAssociationSchema = z.object({
@@ -117,10 +136,23 @@ router.get("/overview", async (_req, res, next) => {
       ),
     ]);
 
-    const levelDuesMap = groupLevelDuesByAssociation(duesRes.rows);
-    const associations = assocRes.rows.map((row) =>
-      mapAdminAssociation(row, levelDuesMap.get(row.id))
+    const execRes = await pool.query<{ association_id: string; email: string }>(
+      `
+      SELECT DISTINCT ON (association_id) association_id, email
+      FROM users
+      WHERE role = 'EXECUTIVE' AND is_active = TRUE AND association_id IS NOT NULL
+      ORDER BY association_id, created_at DESC
+      `
     );
+    const execEmailByAssoc = new Map<string, string>(
+      execRes.rows.map((row) => [row.association_id, row.email])
+    );
+
+    const levelDuesMap = groupLevelDuesByAssociation(duesRes.rows);
+    const associations = assocRes.rows.map((row) => ({
+      ...mapAdminAssociation(row, levelDuesMap.get(row.id)),
+      executiveEmail: execEmailByAssoc.get(row.id),
+    }));
     const statsRow = statsRes.rows[0];
 
     const response: AdminOverviewResponse = {
@@ -238,8 +270,38 @@ router.post("/associations", async (req, res, next) => {
         );
       }
 
+      let createdExecEmail: string | undefined;
+      if (payload.executiveEmail && payload.executivePassword) {
+        const normalizedEmail = payload.executiveEmail.toLowerCase();
+        const existingUser = await client.query<{ id: string }>(
+          "SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1",
+          [normalizedEmail]
+        );
+        if (existingUser.rows.length > 0) {
+          throw new HttpError(409, "An account with this executive email already exists");
+        }
+
+        const execHash = await bcrypt.hash(payload.executivePassword, 12);
+        const execId = `usr-exec-${crypto.randomBytes(4).toString("hex")}`;
+        const execName =
+          payload.executiveName ||
+          `${payload.name.split("—")[0].trim()} Executive`;
+
+        await client.query(
+          `
+          INSERT INTO users (id, name, email, password_hash, role, association_id, is_active)
+          VALUES ($1, $2, $3, $4, 'EXECUTIVE', $5, TRUE)
+          `,
+          [execId, execName, normalizedEmail, execHash, id]
+        );
+        createdExecEmail = normalizedEmail;
+      }
+
       await client.query("COMMIT");
-      res.status(201).json(mapAdminAssociation(result.rows[0], resolvedLevelDues));
+      res.status(201).json({
+        ...mapAdminAssociation(result.rows[0], resolvedLevelDues),
+        executiveEmail: createdExecEmail,
+      });
     } catch (err) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw err;
@@ -324,6 +386,93 @@ router.patch("/associations/:id", async (req, res, next) => {
     );
 
     res.status(200).json(mapAdminAssociation(updated, levelDues));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/admin/associations/:id/executive
+ * Creates or updates the EXECUTIVE login credentials for an association.
+ */
+router.post("/associations/:id/executive", async (req, res, next) => {
+  try {
+    const associationId = req.params.id.trim();
+    const payload = upsertExecutiveSchema.parse(req.body);
+    const normalizedEmail = payload.email.toLowerCase();
+
+    const assocRes = await pool.query<{ id: string; name: string }>(
+      "SELECT id, name FROM associations WHERE id = $1 LIMIT 1",
+      [associationId]
+    );
+    const assoc = assocRes.rows[0];
+    if (!assoc) {
+      throw new HttpError(404, "Association not found");
+    }
+
+    const passwordHash = await bcrypt.hash(payload.password, 12);
+    const execName =
+      payload.name || `${assoc.name.split("—")[0].trim()} Executive`;
+
+    const existingEmailRes = await pool.query<{
+      id: string;
+      role: string;
+      association_id: string | null;
+    }>(
+      "SELECT id, role, association_id FROM users WHERE LOWER(email) = $1 LIMIT 1",
+      [normalizedEmail]
+    );
+
+    const existingByEmail = existingEmailRes.rows[0];
+    if (
+      existingByEmail &&
+      (existingByEmail.role !== "EXECUTIVE" ||
+        existingByEmail.association_id !== associationId)
+    ) {
+      throw new HttpError(409, "Email is already in use by another account");
+    }
+
+    if (existingByEmail) {
+      await pool.query(
+        `
+        UPDATE users
+        SET name = $1, password_hash = $2, is_active = TRUE, updated_at = NOW()
+        WHERE id = $3
+        `,
+        [execName, passwordHash, existingByEmail.id]
+      );
+    } else {
+      const existingAssocUser = await pool.query<{ id: string }>(
+        "SELECT id FROM users WHERE role = 'EXECUTIVE' AND association_id = $1 LIMIT 1",
+        [associationId]
+      );
+
+      if (existingAssocUser.rows[0]) {
+        await pool.query(
+          `
+          UPDATE users
+          SET name = $1, email = $2, password_hash = $3, is_active = TRUE, updated_at = NOW()
+          WHERE id = $4
+          `,
+          [execName, normalizedEmail, passwordHash, existingAssocUser.rows[0].id]
+        );
+      } else {
+        const execId = `usr-exec-${crypto.randomBytes(4).toString("hex")}`;
+        await pool.query(
+          `
+          INSERT INTO users (id, name, email, password_hash, role, association_id, is_active)
+          VALUES ($1, $2, $3, $4, 'EXECUTIVE', $5, TRUE)
+          `,
+          [execId, execName, normalizedEmail, passwordHash, associationId]
+        );
+      }
+    }
+
+    res.status(200).json({
+      associationId,
+      executiveName: execName,
+      executiveEmail: normalizedEmail,
+    });
   } catch (err) {
     next(err);
   }

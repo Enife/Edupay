@@ -12,6 +12,8 @@ import type {
   LoginResponse,
   TransactionRecord,
   UpdateExecutiveDuesRequest,
+  UpsertExecutiveRequest,
+  UpsertExecutiveResponse,
   VerifyResponse,
 } from "@/types/edupay";
 
@@ -419,6 +421,7 @@ export async function createAssociation(
       academicSession: payload.academicSession,
       levelDues,
       isActive: true,
+      executiveEmail: payload.executiveEmail?.trim().toLowerCase(),
     };
     mockAssociations = [newAssoc, ...mockAssociations];
     return newAssoc;
@@ -428,6 +431,31 @@ export async function createAssociation(
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export async function upsertAssociationExecutive(
+  associationId: string,
+  payload: UpsertExecutiveRequest
+): Promise<UpsertExecutiveResponse> {
+  if (USE_MOCK) {
+    const email = payload.email.trim().toLowerCase();
+    mockAssociations = mockAssociations.map((a) =>
+      a.id === associationId ? { ...a, executiveEmail: email } : a
+    );
+    return {
+      associationId,
+      executiveName: payload.name?.trim() || "Association Executive",
+      executiveEmail: email,
+    };
+  }
+
+  return apiFetch<UpsertExecutiveResponse>(
+    `/api/admin/associations/${associationId}/executive`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
 }
 
 export async function toggleAssociationStatus(
