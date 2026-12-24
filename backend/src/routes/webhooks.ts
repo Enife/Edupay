@@ -70,7 +70,11 @@ router.post(
           ? data.id.trim()
           : "";
 
-      if (eventType === "collection.succeeded") {
+            if (
+        eventType === "collection.succeeded" ||
+        eventType === "checkout.completed" ||
+        eventType === "settlement.available"
+      ) {
         const tx = reference
           ? await findTransactionByReference(reference)
           : checkoutId
