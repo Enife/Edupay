@@ -21,9 +21,9 @@ const splineSansMono = Spline_Sans_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "EduPay — University Student Dues & Split Settlement",
+  title: "EduPay — Tertiary Institution Student Dues & Split Settlement",
   description:
-    "Pay Nigerian university association dues with instant QR-verified receipts and direct split settlement.",
+    "Pay Nigerian tertiary institution association dues with instant QR-verified receipts and direct split settlement.",
 };
 
 export default function RootLayout({

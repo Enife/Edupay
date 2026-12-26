@@ -30,7 +30,12 @@ const levelDueSchema = z.object({
 
 const createAssociationSchema = z.object({
   name: z.string().trim().min(2, "Association name is required").max(200),
-  type: z.enum(["SUG", "FACULTY", "DEPARTMENT"]),
+  type: z
+    .string()
+    .trim()
+    .min(2, "Association type is required")
+    .max(40, "Association type is too long")
+    .transform((v) => v.toUpperCase()),
   bankCode: z.string().trim().min(2, "bankCode is required").max(20),
   bankName: z.string().trim().min(2).max(120).optional(),
   accountNumber: z

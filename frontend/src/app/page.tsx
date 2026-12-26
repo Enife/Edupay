@@ -112,7 +112,7 @@ export default function EduPayLandingPage() {
                     verified_user
                   </span>
                   <span className="font-label text-label-sm">
-                    University Student Dues &amp; Split Settlement
+                    Tertiary Institution Student Dues &amp; Split Settlement
                   </span>
                 </span>
 
@@ -122,10 +122,10 @@ export default function EduPayLandingPage() {
                 </h1>
 
                 <p className="edupay-fade-up edupay-delay-2 font-body text-body-md md:text-[17px] md:leading-[26px] text-light-on-surface-variant max-w-prose text-pretty">
-                  Pay your university dues from your phone. SUG fees, faculty
-                  dues, and departmental payments—settled directly to your
-                  association&apos;s bank account with an instant QR-verified
-                  receipt.
+                  Pay your tertiary institution dues from your phone. SUG fees,
+                  faculty dues, and departmental payments—settled directly to
+                  your association&apos;s bank account with an instant
+                  QR-verified receipt.
                 </p>
 
                 <div className="edupay-fade-up edupay-delay-3 flex flex-wrap items-center gap-gutter-md pt-1">
@@ -688,7 +688,8 @@ export default function EduPayLandingPage() {
               </span>
             </span>
             <span className="font-body text-body-sm text-light-surface-container-high">
-              © 2026 EduPay • University Student Dues &amp; Split Settlement
+              © 2026 EduPay • Tertiary Institution Student Dues &amp; Split
+              Settlement
             </span>
           </div>
 

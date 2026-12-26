@@ -39,7 +39,7 @@ export default function SuperAdminDashboardPage() {
 
   // Form state
   const [name, setName] = useState("");
-  const [type, setType] = useState<AssociationType>("DEPARTMENT");
+  const [type, setType] = useState<AssociationType>("");
   const [session, setSession] = useState("2026/2027");
   const [bankCode, setBankCode] = useState(NIGERIAN_BANKS[0].code);
   const [accountNumber, setAccountNumber] = useState("");
@@ -101,6 +101,10 @@ export default function SuperAdminDashboardPage() {
       setFormError("Association name is required.");
       return;
     }
+    if (!type.trim()) {
+      setFormError("Association type is required.");
+      return;
+    }
     if (!/^\d{10}$/.test(accountNumber.trim())) {
       setFormError("Please enter a valid 10-digit NUBAN account number.");
       return;
@@ -131,7 +135,7 @@ export default function SuperAdminDashboardPage() {
     try {
       const created = await createAssociation({
         name: name.trim(),
-        type,
+        type: type.trim().toUpperCase(),
         bankCode: bank.code,
         bankName: bank.name,
         accountNumber: accountNumber.trim(),
@@ -148,6 +152,7 @@ export default function SuperAdminDashboardPage() {
       });
       setAssociations((prev) => [created, ...prev]);
       setName("");
+      setType("");
       setAccountNumber("");
       setExecEmail("");
       setExecPassword("");
@@ -371,15 +376,14 @@ export default function SuperAdminDashboardPage() {
                   <span className="font-label text-label-md text-light-on-surface">
                     Type
                   </span>
-                  <select
+                  <input
+                    type="text"
+                    required
                     value={type}
-                    onChange={(e) => setType(e.target.value as AssociationType)}
-                    className="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none transition-colors duration-state-change ease-state-change"
-                  >
-                    <option value="DEPARTMENT">DEPARTMENT</option>
-                    <option value="FACULTY">FACULTY</option>
-                    <option value="SUG">SUG</option>
-                  </select>
+                    onChange={(e) => setType(e.target.value)}
+                    placeholder="e.g. DEPARTMENT, FACULTY, SUG"
+                    className="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface font-body text-body-sm text-light-on-surface placeholder:text-slate-subtle focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none transition-colors duration-state-change ease-state-change"
+                  />
                 </label>
 
                 <label className="flex flex-col gap-gutter-xs w-full">

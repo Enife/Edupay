@@ -40,6 +40,7 @@ export function PortalSignInView() {
       setError(
         err instanceof Error ? err.message : "Invalid email or password."
       );
+    } finally {
       setSubmitting(false);
     }
   }
